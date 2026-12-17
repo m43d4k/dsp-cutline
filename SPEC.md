@@ -1,427 +1,236 @@
-# SPEC
+# Cutline 仕様書
 
-## Overview
+CutlineはApple Silicon Mac向けのステレオフィルタープラグインである。
+ハイパス（HP）とローパス（LP）で不要な帯域を除去し、合成応答をグラフで確認できる。
+VST3版とCLAP版は同じ信号処理、UI、パラメータ、状態保存処理を使う。
 
-Cutlineは、macOS上でAbleton Liveを主に使用する音楽制作者が、不要な低域または高域を簡潔かつ高品質に除去するためのVST3／CLAPオーディオプラグインである。
+本書を製品仕様と受け入れ条件の正本とする。設計の経緯は[設計判断](DECISIONS.md)、
+ビルドと導入の手順は[README](README.md)に記載する。
 
-Minimum Phaseのハイパスフィルターとローパスフィルター、出力ゲイン、LR Swap、Filter Bypass、Mono、フィルター応答表示を提供する。一般的なデジタルEQと遜色ないButterworth応答、クリックレスな操作、ゼロレイテンシー、再現可能な状態保存を重視する。
+## 1. 対応環境とプラグイン識別子
 
-この文書は、プロジェクトの目的、対象範囲、要件、受け入れ条件の正本とする。設計上の選択と理由は`DECISIONS.md`に記録する。
+### NFR-005　互換性
 
-## Goal
+| 項目 | 仕様 |
+|---|---|
+| OS・CPU | macOS、Apple Silicon（arm64）。最低対応OSバージョンは未規定 |
+| 形式 | VST3、CLAP |
+| 入出力 | ステレオ入力1組、ステレオ出力1組 |
+| ホスト処理精度 | `float`、`double` |
+| 正式検証対象 | 44.1、48、88.2、96、176.4、192 kHz |
+| 追加レイテンシー | 0 samples |
+| 製品名・メーカー名 | Cutline、Warf |
+| バンドルID | `com.m43d4k.Cutline` |
+| VST3 | Manufacturer code `M43d`、plugin code `Ctln`、カテゴリ `Fx Filter Stereo` |
+| CLAP | ID `com.m43d4k.Cutline`、分類 `audio-effect`、`filter`、`stereo` |
 
-このプロジェクトの目的は、1〜8 poleのHP/LPを独立して設定でき、DAWオートメーション中も安定して使用できる軽量なステレオVST3／CLAPを提供することである。
+## 2. パラメータ一覧
 
-成功した状態では、利用者がApple Silicon Mac上のAbleton LiveへCutlineを挿入し、カットオフ周波数、傾斜、個別On/Off、出力ゲインを操作またはオートメーションし、表示された応答を確認しながら不要帯域を除去できる。DAWプロジェクトの再読込後も全状態が復元される。
+全10項目を次の順序で公開する。両形式でUI操作、ホストオートメーション、状態保存に対応する。
 
-## Non-goals
+| 名称 | パラメータID | 設定範囲 | 初期値 |
+|---|---|---|---|
+| HP On | `hpEnabled` | Off / On | Off |
+| HP Pole | `hpPoles` | 1〜8 pole | 1 pole |
+| HP Freq | `hpFrequency` | 20 Hz〜20 kHz | 20 Hz |
+| LP On | `lpEnabled` | Off / On | Off |
+| LP Pole | `lpPoles` | 1〜8 pole | 1 pole |
+| LP Freq | `lpFrequency` | 20 Hz〜20 kHz | 20 kHz |
+| Output Gain | `outputGain` | −12〜+12 dB（0.01 dB刻み） | 0 dB |
+| LR Swap | `lrSwap` | Off / On | Off |
+| Filter Bypass | `filterBypass` | Off / On | Off |
+| Mono | `mono` | Off / On | Off |
 
-このプロジェクトでは、次を目的としない。
+Poleの選択肢は傾斜で表示する。1〜8 poleは順に6、12、18、24、30、36、42、48 dB/Octに対応する。
+保存値はPoleが選択肢のインデックス（0〜7）、Offが0、Onが1である。
+CLAPでは離散値にJUCEの値域を使い、連続値は0〜1に正規化してホストとやり取りする。
 
-* バンドゲイン、ピーキング、シェルビング、動的EQを追加する
-* Linear Phase、Mixed Phase、オーバーサンプリングを提供する
-* スペクトラム、波形、レベルメーターを表示する
-* カーブ上の操作点をドラッグ可能にする
-* リミッター、クリッパー、自動ゲイン補正を追加する
-* モノ入出力バス、M/S、サイドチェイン、マルチチャンネルへ対応する
-* Windows、Intel Mac、AU、AAX、Standaloneへ対応する
-* 初期版でUIリサイズ、UIスケール、テーマ切替、独自プリセット管理を実装する
-* サンプル単位のホストオートメーション精度を保証する
-* 署名済みまたは未署名のVST3／CLAPバイナリ、インストーラーを配布する
+## 3. 信号処理
 
-## Users
+ステレオ入力 → HP → LP → Filter Bypass → Output Gain → LR Swap → Mono → ステレオ出力
 
-### Primary users
+### ハイパスとローパス
 
-* Apple Silicon MacでAbleton Liveを使用する音楽制作者
-* ソースからVST3／CLAPをビルドする場合は、CMake、Xcode、JUCEの利用資格を用意できる利用者
+* **FR-001　ハイパス**　HPはカットオフより低い帯域を減衰させる。
+* **FR-002　ローパス**　LPはカットオフより高い帯域を減衰させる。
 
-### Use cases
+各フィルターのOn/Off、次数、カットオフを独立して設定できる。左右には同じ設定を適用する。
+各フィルターは全体で最小位相のデジタルButterworth応答を持つ。
+遮断帯域の漸近傾斜は1 poleあたり約6 dB/octとし、カットオフの精度はNFR-001に従う。
 
-* 利用者がHPを有効にしてカットオフとPole数を設定し、不要な低域を除去する
-* 利用者がLPを有効にしてカットオフとPole数を設定し、不要な高域を除去する
-* 利用者がHPとLPを併用し、通過帯域を限定する
-* 利用者がOutput Gainで処理後のレベルを-12〜+12 dBの範囲で調整する
-* 利用者が全パラメータをAbleton Liveからオートメーションする
-* 利用者がDAWプロジェクトを保存、再読込し、以前の状態を復元する
+### FR-003　Output Gain
 
-## Scope
+フィルター処理後の左右に同じゲインを適用する。リミッター、クリッパー、自動ゲイン補正は設けず、
+正のゲインによって出力が0 dBFSを超えることを許容する。
 
-### In scope
+### FR-009　ステレオユーティリティ
 
-* Minimum PhaseのButterworth HP/LP
-* HP/LPごとのOn/Off、1〜8 pole、20 Hz〜20 kHz
-* -12〜+12 dBのOutput Gain
-* LR Swap、Filter Bypass、ステレオ入力のMono化
-* 全パラメータのVST3／CLAPオートメーション公開
-* ステレオ入出力へ同一設定を適用する処理
-* `float`と`double`のホスト処理精度
-* 表示専用の合成周波数応答カーブ
-* APVTSによる全10パラメータの状態保存、復元、スキーマ移行の基盤
-* 任意の有効なホストサンプルレートへの追従
-* 0 samplesを含む可変ブロックサイズの安全な処理
-* CMakeによるソースビルドとGitHub Actionsでの検証
+* Filter BypassをOnにすると、入力を直接Output Gainへ送る。HPとLPの内部状態は更新し続ける。
+* LR SwapをOnにすると、ゲイン適用後の左右を交換する。
+* MonoをOnにすると、左右の算術平均 `(L + R) / 2` を両チャンネルへ出力する。
+  ステレオバスを維持し、LR Swapの設定も独立して保持する。
 
-### Out of scope
+### FR-004　オートメーションとクリックレス遷移
 
-* `Non-goals`に列挙した機能と環境
-* 正式検証対象外のサンプルレートにおける20 kHz設定の応答精度保証
-* 最低対応macOSの表明
-* Apple Developer Programを使う署名、公証、バイナリ配布
-* 利用者のJUCEライセンス資格の提供または代行
+各処理ブロックの先頭でJUCEのAudioProcessorValueTreeState（APVTS）から目標値を取得する。
 
-## Requirements
+| 操作 | 遷移方法 | 所要時間の目安 |
+|---|---|---|
+| HP / LP Freq | 対数周波数上で平滑化する | 20 ms |
+| HP / LP Pole | 旧バンクと新バンクを線形クロスフェードする | 10 ms |
+| HP / LP On | 内部状態を更新しながらDry/Wetを線形クロスフェードする | 5 ms |
+| Output Gain | 線形振幅上で平滑化する | 10 ms |
+| LR Swap、Filter Bypass、Mono | 切替前後の信号を線形クロスフェードする | 5 ms |
 
-### Functional requirements
+通常の単発変更には最大約20 msで追従する。Poleの遷移中に再度変更した場合は、
+最新の目標値だけを保持し、進行中の遷移が完了してから適用する。平滑化時間はホストに報告するレイテンシーに含めない。
 
-#### FR-001: ハイパスフィルター
+### FR-008　サンプルレートとブロックサイズ
 
-利用者は、HPを個別にOn/Offし、カットオフ周波数とPole数を設定できる。
+* 有効なホストサンプルレートに追従する。内部カットオフの上限はサンプルレートの0.499倍とし、
+  上限を超えてもパラメータ値は維持する。正式検証対象外では20 kHz設定時の応答精度を保証しない。
+* 無効なサンプルレートはDebugでアサートし、Releaseでは入力をそのまま通す。
+* 0 samplesを含む可変長ブロックを受け入れる。ブロック長に応じた再確保は行わない。
 
-受け入れ条件:
+## 4. ユーザーインターフェース
 
-* Freq範囲は20 Hz〜20 kHzである
-* Pole範囲は1〜8で、1 poleあたりの遮断帯域の漸近傾斜は6 dB/octである
-* 初期値はOff、1 pole、20 Hzである
-* 各次数についてフィルター全体がButterworth応答となる
-* 設定周波数は、表現可能なサンプルレートで全体の約-3.0103 dB点となる
+### FR-007　配置と操作
 
-#### FR-002: ローパスフィルター
+720×420 px固定のダークテーマとする。最上部にLR Swap、Filter Bypass、Monoを並べ、
+その下に応答グラフ、下段にHP、LP、Outputの3区画を配置する。
 
-利用者は、LPを個別にOn/Offし、カットオフ周波数とPole数を設定できる。
+* HPとLPにはOn/Off、傾斜の選択欄、周波数ノブ、編集可能な数値欄を設ける。
+* Outputにはゲインノブと編集可能な数値欄を設ける。
+* 周波数はHzまたはkHz、ゲインはdBで表示する。単位付きと単位なしの入力を受け付け、
+  確定時に各パラメータの範囲へ制限する。
 
-受け入れ条件:
+### FR-006　周波数応答表示
 
-* Freq範囲は20 Hz〜20 kHzである
-* Pole範囲は1〜8で、1 poleあたりの遮断帯域の漸近傾斜は6 dB/octである
-* 初期値はOff、1 pole、20 kHzである
-* 各次数についてフィルター全体がButterworth応答となる
-* 設定周波数は、表現可能なサンプルレートで全体の約-3.0103 dB点となる
+有効なHPとLPの合成応答を表示する。Output Gainは含めない。
+UIはパラメータとサンプルレートから応答を計算し、音声バッファやDSP履歴を参照しない。
 
-#### FR-003: Output Gain
+* 横軸は20 Hz〜20 kHzの対数軸とし、主要周波数に縦グリッドとラベルを表示する。
+* 縦軸は+6〜−48 dBとし、水平線は0 dBのみとする。−48 dB未満のカーブは描画しない。
+* 有効な各フィルターのカットオフに識別点を表示する。グラフと識別点は表示専用とする。
+* Filter Bypass中は0 dBの水平な応答を表示し、識別点を隠す。
 
-利用者は、フィルター処理後の出力ゲインを調整できる。
+## 5. 状態保存と互換性
 
-受け入れ条件:
+### FR-005　状態保存と復元
 
-* 範囲は-12〜+12 dBである
-* 初期値は0 dBである
-* リミッター、クリッパー、自動ゲイン補正を適用しない
-* 利用者が正のゲインを設定した結果として0 dBFSを超える出力を許容する
+ホストの状態APIを介してAPVTSの全10項目を保存する。ルートは `CutlineState`、
+バージョンを示すプロパティは `schemaVersion`、現行バージョンは **2** である。
+音声履歴や平滑化途中の値は保存しない。
 
-#### FR-004: オートメーションとクリックレス遷移
+| 読み込むバージョン | 必要な項目 | 復元方法 |
+|---|---|---|
+| 0（プロパティなしを含む）、1 | 一覧の先頭7項目 | LR Swap、Filter Bypass、MonoをOffで追加し、バージョン2に移行する |
+| 2 | 全10項目 | 検証後にそのまま復元する |
+| 負数、3以上、不正な型 | — | 拒否する |
 
-利用者は、HP On、HP Pole、HP Freq、LP On、LP Pole、LP Freq、Output Gain、LR Swap、Filter Bypass、Monoの全項目をホストからオートメーションできる。
+一時的な `ValueTree` でルート型、項目数、IDの過不足と重複、値の有限性と範囲、離散値の整数性を検証する。
+検証と必要な移行に成功した場合だけ `replaceState()` を呼ぶ。失敗時は現在の状態を維持し、
+オーディオスレッドから診断を出力しない。
 
-受け入れ条件:
+## 6. 品質要件
 
-* APVTSからDSPへの目標値更新はブロック単位である
-* Freqは対数周波数上で約20 ms平滑化する
-* Output Gainは線形振幅上で約10 ms平滑化する
-* On/Offはフィルター状態を維持したままDry/Wetを約5 msで線形クロスフェードする
-* LR Swap、Filter Bypass、Monoは約5 msで線形クロスフェードする
-* Poleは旧／新バンクを約10 msで線形クロスフェードする
-* Pole遷移中の再変更は最新値だけを保持し、現在の遷移完了後に適用する
-* 追加レイテンシーは0 samplesである
-* 通常の単発変更に対するパラメータ追従時間は最大約20 msである
+### NFR-001　音質と数値精度
 
-#### FR-005: 状態保存と復元
+ホストの処理精度にかかわらず、係数とフィルター内部状態を `double` で保持する。
+各フィルターを単独で評価し、表現可能なカットオフについて次の基準を適用する。
 
-ホストは、Cutlineの全パラメータとOn/Off状態を保存し、再読込時に復元できる。
-
-受け入れ条件:
-
-* APVTSルート`ValueTree`にスキーマバージョンを保持する
-* 一時`ValueTree`へ復元した後、スキーマと値を検証する
-* 必要な場合は`replaceState()`の前にマイグレーションする
-* 検証に成功した場合だけAPVTSへ反映する
-* 不正データまたは未知の新しいスキーマは現在値を壊さず拒否する
-* 状態失敗の診断をオーディオスレッドから直接出力しない
-* 独自プリセットブラウザやファクトリープリセットを持たない
-
-#### FR-006: 周波数応答表示
-
-利用者は、現在のHPとLPによる合成応答を表示専用グラフで確認できる。
-
-受け入れ条件:
-
-* 横軸は20 Hz〜20 kHzの対数軸である
-* 縦軸の初期表示範囲は+6〜-48 dBである
-* -48 dB未満の応答カーブは表示しない
-* 主要周波数の縦グリッドとラベルを表示する
-* 横グリッドは0 dB線だけを表示する
-* HP/LPのカットオフ位置へ非操作の識別点を表示する
-* カーブはHPとLPの合成応答であり、Output Gainを含めない
-* UI側でパラメータとサンプルレートから計算し、音声バッファやDSP履歴を参照しない
-
-#### FR-007: UI操作
-
-利用者は、固定サイズのダークUIから全パラメータを操作できる。
-
-受け入れ条件:
-
-* 初期サイズは720×420 pxである
-* 上段約60%を応答グラフ、下段をHP、LP、Outputの3区画とし、LR Swap、Filter Bypass、Monoを上部へ配置する
-* HP/LPはOn/Off、Pole選択、Freqノブ、編集可能な数値欄を持ち、Pole選択は6〜48 dB/Octで表示する
-* OutputはGainノブと編集可能な数値欄を持つ
-* Filter Bypass中の応答グラフはフラット表示とし、HP/LPの識別点を表示しない
-* 数値欄は`Hz`、`kHz`、`dB`の表示と、単位付き／単位なし入力に対応する
-* 範囲外入力は確定時に対応パラメータの範囲へ制限する
-* 初期版はリサイズ不可で、テーマ切替を持たない
-
-#### FR-008: サンプルレートとブロックサイズ
-
-Cutlineは、ホストから渡された任意の有効なサンプルレートと可変ブロックサイズを安全に処理する。
-
-受け入れ条件:
-
-* サンプルレートを列挙して処理可否を制限しない
-* 設定周波数が表現不能な場合は、パラメータ値を維持したまま内部カットオフをNyquist直下へ制限する
-* 0 samplesのブロックを安全に処理する
-* `processBlock()`内でブロックサイズに応じた再確保を行わない
-* 無効なサンプルレートはdebug assertの対象とし、リリース版では安全なドライ通過とする
-
-#### FR-009: ステレオユーティリティ
-
-利用者は、ステレオ信号の左右交換、フィルター全体のバイパス、モノ化を個別にOn/Offできる。
-
-受け入れ条件:
-
-* LR Swapは左入力を右出力、右入力を左出力へ送る
-* Filter BypassはHP/LP処理だけをバイパスし、Output Gain、LR Swap、Monoは適用する
-* Filter Bypass中もHP/LPの内部状態を更新し続ける
-* Monoはステレオ信号の算術平均`(L + R) / 2`を左右へ出力する
-* 信号順序はHP/LP、Filter Bypass、Output Gain、LR Swap、Monoとする
-* 3項目の初期値はOffである
-* Monoはステレオ入出力バスを維持し、モノ入出力バスを追加しない
-
-### Non-functional requirements
-
-#### NFR-001: 音質と数値精度
-
-* Minimum PhaseのデジタルButterworth応答を生成する
-* カットオフ点は-3.0103 dBに対して±0.1 dB以内とする
-* 同一サンプルレート、同一デジタル化方式の基準応答が-120 dB以上の測定点では、誤差を±0.1 dB以内とする
+* カットオフ点は-3.0103 dBに対して±0.1 dB以内とする。
+* 同一サンプルレート、同一デジタル化方式の基準応答が-120 dB以上の測定点では、誤差を±0.1 dB以内とする。
 * 基準応答が-120 dB未満の領域では、十分な減衰、有限性、安定性によって判定する
-* 係数量子化後の全極が単位円内に存在する
-* 無音、最大振幅、DC、インパルス、境界設定でNaN、Inf、発振を生じない
+* 係数量子化後の全極が単位円内に存在する。
+* 無音、最大振幅、DC、インパルス、境界設定でNaN、Inf、発振を生じない。
 
-#### NFR-002: リアルタイム安全性
+### NFR-002　リアルタイム安全性
 
-* オーディオスレッドでメモリ確保、ロック、ファイルI/O、ログ出力を行わない
-* `getRawParameterValue()`で取得したatomicポインタを初期化時から保持する
-* パラメータID検索をブロック処理内で行わない
-* 最大段数、遷移バンク、作業領域を準備時に確保する
-* 非正規化数による処理負荷増加を防ぐ
-* ホストへ報告する追加レイテンシーは0 samplesとする
+* オーディオスレッドでメモリ確保、ロック、ファイルI/O、ログ出力を行わない。
+* `getRawParameterValue()`で取得したatomicポインタを初期化時から保持する。
+* パラメータID検索をブロック処理内で行わない。
+* 最大段数、遷移バンク、作業領域を準備時に確保する。
+* 非正規化数による処理負荷増加を防ぐ。
 
-#### NFR-003: 性能
+### NFR-003　性能
 
-* 最大8 poleのHPとLPを有効にしても、一般的なApple Silicon環境で軽量に動作する
-* Pole遷移中の並列バンクを含む最悪条件をベンチマークする
-* 係数更新は最大16 samples単位の固定小区間とし、音質試験とCPU測定の両方で確認する
+* 最大8 poleのHPとLPを有効にしても、一般的なApple Silicon環境で軽量に動作する。
+* Pole遷移中の並列バンクを含む最悪条件をベンチマークする。
+* 係数更新は最大16 samples単位の固定小区間とし、音質試験とCPU測定の両方で確認する。
 
-#### NFR-004: 保守性
+### NFR-004　保守性
 
-* DSP層をJUCEのGUI部品とAPVTSから分離し、`float`と`double`で単体テスト可能にする
-* UI、Processor、DSP、状態検証の責務を分離する
-* パラメータIDと状態スキーマをリリース後に安易に変更しない
-* 外部依存をバージョンまたは完全SHAへ固定する
+* DSP層をJUCEのGUI部品とAPVTSから分離し、`float`と`double`で単体テスト可能にする。
+* UI、Processor、DSP、状態検証の責務を分離する。
+* パラメータIDと順序、状態スキーマ、VST3／CLAPの識別子を変更する際は、互換性への影響を確認し、
+  設計判断を[DECISIONS.md](DECISIONS.md)に記録する。
+* 外部依存はバージョンまたは完全なコミットSHAで固定する。
 
-#### NFR-005: 互換性
+## 7. 受け入れ条件と検証範囲
 
-* Apple SiliconのmacOS VST3／CLAPとして動作する
-* ステレオ入出力だけを受け入れる
-* Ableton Liveを主な手動検証ホストとする
-* `float`と`double`のホスト処理精度へ対応する
-* 正式検証対象サンプルレートは44.1、48、88.2、96、176.4、192 kHzとする
+受け入れには全FR・NFRを満たし、DebugとReleaseのビルド、関連テスト、各形式のホスト確認に合格する必要がある。
+以下は検証の範囲を示す。個別のビルドの合否はCIの実行結果と手動確認の記録で判断する。
 
-## User flow
+### 現在の自動検証
 
-1. 利用者がCutlineをステレオトラックへ挿入する
-2. 必要なHPまたはLPをOnにする
-3. Pole数とカットオフ周波数をノブ、選択部品、数値入力で設定する
-4. 応答カーブで通過帯域と遮断帯域を確認する
-5. 必要に応じてOutput Gain、LR Swap、Filter Bypass、Monoを操作する
-6. 必要に応じてDAWから各パラメータをオートメーションする
-7. DAWプロジェクトを保存し、次回の読込時に状態を復元する
+[CI](.github/workflows/ci.yml)はmacOS 15のarm64環境でXcode 26.3を選択し、Release構成で次を実行する。
 
-例外時:
+| 対象 | 検証内容 |
+|---|---|
+| VST3・CLAP | 両形式をビルドし、生成バイナリがarm64であることを確認する |
+| [DSP](Tests/DspTests.cpp) | 正式6サンプルレートと全次数で20 Hz、1 kHz、20 kHzのカットオフ応答と極を調べる。傾斜、0 samplesを含む可変長ブロック、境界入力、ユーティリティの経路も検査する |
+| [状態](Tests/StateTests.cpp) | 旧状態の移行、不正状態と未知バージョンの拒否を検査する |
+| [Processor](Tests/ProcessorTests.cpp) | パラメータ、状態の往復、バス構成、UIの描画と操作部品を検査する |
+| [ベンチマーク](Tests/DspBenchmark.cpp) | 192 kHz・512 samplesでHPとLPを7〜8 pole間で切り替え、両精度の処理負荷を測定する |
+| VST3 | 固定コミットからビルドしたpluginval 1.0.4をstrictness level 10で実行する |
 
-* 範囲外の数値入力は確定時に有効範囲へ制限する
-* 20 kHzを表現できないサンプルレートでは内部カットオフだけをNyquist直下へ制限する
-* 不正または未知の状態データは現在値を維持したまま拒否する
-* 無効なサンプルレートでは、リリース版はドライ信号を安全に通過させる
-* ステレオ以外のバス構成は受け入れない
+### 追加の検証が必要な項目
 
-## Data
+以下も受け入れ条件に含める。現行CIの検査だけでは全項目の合格を判定できない。
+帯域全体の応答、極、境界入力、メモリ確保、VST3適合性は自動検証の対象とする。
 
-### Inputs
+* 全次数・両精度で同一サンプルレート、同一デジタル化方式の基準応答と帯域全体を比較し、NFR-001を満たす。
+  アナログ理論式だけの比較では合否を判定しない。同一Qの2 poleセクションを繰り返す場合も、フィルター全体で基準を満たす必要がある。
+* 内部カットオフ上限直下でも極が安定し、急激なオートメーションでNaN、Inf、発振を生じない。
+* オーディオスレッドでのメモリ確保を自動検出し、NFR-002を満たす。
+* UIとDSPの応答を比較し、通常処理とPole遷移中のCPU負荷を測定する。
+* VST3 Validatorによる適合検証に合格する。
 
-* ステレオ音声: ホストから渡される`float`または`double`のオーディオブロック
-* パラメータ目標値: APVTSのatomic値をブロック開始時に取得
-* サンプルレートとブロック情報: ホストのprepare／processコールから取得
-* 保存状態: ホストから渡されるシリアライズ済みAPVTS状態
+### ホストでの手動確認
 
-### Outputs
+VST3版はAbleton Live、CLAP版はCLAP対応ホストで次の項目を確認する。
 
-* 処理済みステレオ音声: HP、LP、Filter Bypass、Output Gain、LR Swap、Monoを順に適用した音声ブロック
-* 保存状態: スキーマバージョンと全パラメータを含むシリアライズデータ
-* 応答表示: UI側で計算したHP/LP合成応答
+1. Release版をステレオトラックへ挿入し、全10項目をUIとホストオートメーションから操作できる。
+2. カーブ、識別点、数値入力、範囲制限、On/Off表示がFR-006とFR-007に従う。
+3. 低周波での8 pole切替を含め、全項目の変更時に明確なクリックや発振がない。
+4. 正のゲインで0 dBFSを超える出力が保護処理で制限されない。
+5. プロジェクトを保存してホストを再起動し、再読込後に全10項目が保存値と一致する。
+6. Editorの開閉を繰り返しても表示、設定、音声処理が正常に保たれる。
 
-### Persistence
+## 8. ビルドと公開方針
 
-* APVTSへ10個のパラメータとOn/Off状態を保存する
-* APVTSルート`ValueTree`へスキーマバージョンを保存する
-* 保存と復元はホストの状態API経由で行う
-* 音声履歴、波形、メーター値、独自プリセットは永続化しない
+* C++17以上、CMake 3.22以上、JUCE 8.0.14を使用する。ローカルの検証環境はmacOS 15.7.7、Xcode 26.3である。
+* JUCEとclap-juce-extensionsの固定先は[CMakeLists.txt](CMakeLists.txt)に記載する。
+  CLAP版は既定で有効とし、`CUTLINE_BUILD_CLAP=OFF` でVST3版だけを生成できる。
+* GitHubではソースのみを公開する。CI生成物を含むプラグインバイナリやインストーラーの配布、
+  Apple Developer Programによる配布用署名と公証は対象外とする。
+* 公開前にREADMEとライセンス文書を実装と照合する。自作コードには[MIT License](LICENSE)を適用し、
+  JUCEなどの外部依存には[各ライブラリのライセンス](THIRD_PARTY_NOTICES)を適用する。
+* 所有者は公開時に[JUCE EULA](https://juce.com/legal/juce-8-licence/)とStarterの利用資格を再確認する。
+  条件を超えた場合は適切なライセンスへ移行するか、新規開発と配布を停止する。
 
-## Interfaces
+## 9. 対象外
 
-### User interface
+* バンドゲイン、ピーキング、シェルビング、動的EQ
+* Linear Phase、Mixed Phase、オーバーサンプリング
+* スペクトラム、波形、レベルメーターの表示
+* モノ入出力バス、M/S、サイドチェイン、マルチチャンネル
+* Windows、Intel Mac、AU、AAX、Standalone
+* UIのリサイズ、スケール変更、テーマ切替、独自プリセット管理、ファクトリープリセット
+* サンプル単位のホストオートメーション精度の保証、Projucerによるビルド
 
-* 固定サイズの単一Editor
-* HP、LP、Outputの操作区画とLR Swap、Filter Bypass、Monoのトグル
-* HP/LP合成応答グラフ
-* APVTS Attachmentを介したノブ、数値欄、On/Off、Pole選択、ユーティリティ切替
+## 10. 未確定事項
 
-### External interfaces
-
-* VST3／CLAPホスト: ステレオ音声、パラメータ、オートメーション、状態保存／復元
-* CMake: Cutline VST3／CLAPとテストのconfigure、build、実行
-* JUCE 8.0.14: VST3ラッパー、APVTS、GUI、プラットフォーム統合
-* clap-juce-extensions: CLAPラッパー（D-013）
-* pluginval 1.0.4: 生成したVST3を独立プロセスとして検証
-
-公開済みのパラメータID、状態スキーマ、VST3／CLAP識別子を変更する場合は、互換性への影響を確認し、`DECISIONS.md`へ記録する。
-
-## Technical constraints
-
-* 対応OS: macOS。最低対応バージョンは未規定
-* 対象アーキテクチャ: Apple Silicon / arm64
-* 検証済みローカル環境: macOS 15.7.7、Xcode 26.3
-* プラグイン形式: VST3、CLAP
-* チャンネル構成: ステレオ入出力のみ
-* 使用言語: C++17以上
-* フレームワーク: JUCE 8.0.14
-* JUCE完全SHA: `2cdfca8feb300fb424002ba2c2751569e5bacb64`
-* ビルドシステム: CMake 3.22以上
-* JUCE取得: `JUCE_DIR`を優先し、未指定時だけ`FetchContent`
-* CI: GitHub Actionsの`macos-15` arm64 runnerでXcode 26.3を明示選択
-* pluginval: v1.0.4、完全SHA`ed19c2c16b57a6d94db391bea3ef4a80b769d5bf`
-* ライセンス: 自作コードはMIT License、JUCEはJUCE Starter EULA
-* 配布方式: GitHubでソースコードだけを公開
-* Projucer、バイナリ配布、インストーラー、コード署名、公証を使用しない
-
-## Constraints
-
-* ユーザーが指定した範囲を超えて機能を追加しない
-* 入力されていない要件を確定事項として補わない
-* 音質要件を実装しやすい別特性へ置き換えない
-* JUCE自体をCutlineのMIT License対象へ含めない
-* プロジェクト所有者はJUCE Starter EULAの資格を継続確認する
-* Starter条件を超えた場合は、適切なJUCEライセンスへ移行するか、新規開発と配布を停止する
-* 公開時に最新のJUCE EULAを再確認する
-* CIで生成したVST3／CLAPを配布成果物として公開しない
-* オーディオスレッドの異常を暗黙のメモリ確保やロックで回避しない
-
-## Acceptance criteria
-
-プロジェクトは、次の条件をすべて満たした場合に受け入れ可能とする。
-
-* Apple Silicon MacのAbleton LiveでステレオVST3として認識される
-* CLAP対応ホストでステレオエフェクトとして認識され、VST3と同じ機能を提供する
-* 10個のパラメータをUIとホストオートメーションから操作できる
-* 各1〜8 poleのHP/LPが指定したデジタルButterworth基準を満たす
-* 正式6サンプルレートと`float` / `double`でDSP検証に合格する
-* 量子化後の係数が、最低、中間、最高、Nyquist制限直下の周波数で安定する
-* 急激なパラメータ変更でクリック、NaN、Inf、発振を生じない
-* 低周波・8 poleのPole遷移が実用上受容可能である
-* オーディオスレッドでメモリ確保、ロック、ファイルI/O、ログ出力を行わない
-* 追加レイテンシーが0 samplesである
-* 0 samplesを含む可変ブロックサイズを安全に処理する
-* DAWプロジェクトの保存と再読込で全状態が復元される
-* 不正状態を現在値を壊さず拒否する
-* pluginvalとVST3適合検証に合格する
-* CMakeビルドと全自動テストが成功する
-* README、ライセンス文書、実際の挙動が一致する
-* ビルド済みVST3／CLAPが公開成果物に含まれない
-
-## Rejection criteria
-
-次のいずれかに該当する場合は不合格とする。
-
-* 同一Qの2 poleセクションを単純反復し、全体Butterworth応答になっていない
-* アナログ理論式だけと比較し、同一条件のデジタル基準応答を検証していない
-* 理論値が-120 dB未満の領域を無制限にdB誤差比較し、数値誤差を応答不良と誤判定する
-* `float`または`double`の一方で係数が不安定になる
-* Pole、On/Off、Freq、Gain、LR Swap、Filter Bypass、Mono変更で実用上明確なクリックや発振が生じる
-* `processBlock()`内でメモリ確保、ロック、パラメータID検索、ログ出力を行う
-* 平滑化時間をプラグインレイテンシーとして報告する
-* ステレオ以外を未検証のまま対応済みと扱う
-* 不正な状態データで現在のAPVTS状態を破壊する
-* Output Gainを応答カーブへ含め、0 dBのフィルター基準を変化させる
-* 最低対応macOSを検証なしに表明する
-* 未署名または署名済みVST3／CLAPバイナリをGitHubリリースへ掲載する
-* JUCEをCutlineのMIT License対象として扱う
-* 対象範囲外の機能を必須機能として追加する
-
-## Verification
-
-### Automated verification
-
-実装後、少なくとも次のコマンド経路を提供する。preset名やbuild directoryはCMake実装時に確定し、READMEとCIで同じ経路を使用する。
-
-* Configure: `cmake -S . -B build`
-* Build: `cmake --build build --config Release --parallel`
-* Tests: `ctest --test-dir build -C Release --output-on-failure`
-* VST3検証: 固定したpluginval v1.0.4を生成済みCutline VST3へ実行する
-
-自動検証は次を含む。
-
-* HP/LP、1〜8 pole、正式6サンプルレート、`float` / `double`の応答試験
-* 最低、中間、最高、Nyquist制限直下における量子化後の極検査
-* インパルス、無音、最大振幅、DC、急激なオートメーションの有限性と安定性
-* 0 samplesを含む可変ブロックサイズ
-* LR Swap、Filter Bypass、Monoの信号経路と切替遷移
-* APVTS状態の往復、不正状態、旧スキーマ、未知スキーマ
-* ステレオ以外のバス拒否
-* オーディオスレッド内のメモリ確保検出
-* pluginvalとVST3 Validator
-
-### Manual verification
-
-1. macOS 15.7.7、Xcode 26.3、Apple Silicon環境でRelease VST3をビルドする
-2. Ableton LiveでCutlineが認識され、ステレオトラックへ挿入できることを確認する
-3. 全パラメータをUIとAbleton Liveオートメーションから操作する
-4. 応答カーブ、数値入力、範囲制限、On/Off表示を確認する
-5. 低周波・8 poleを含むPole切替、Freq掃引、On/Off、Gain、LR Swap、Filter Bypass、Mono変更を聴感確認する
-6. プロジェクト保存、Live終了、再起動、再読込後の完全な状態復元を確認する
-7. Editorを繰り返し開閉し、表示、状態、音声処理を確認する
-8. 正のOutput Gainでクリップ保護が暗黙に追加されていないことを確認する
-
-### Comparison
-
-* Cutline実測応答と同一サンプルレート・同一デジタル化方式の基準Butterworth応答
-* `float`処理と`double`処理の安定性および許容誤差
-* UI表示応答とDSP係数から算出した応答
-* 保存前と復元後の全パラメータ値
-* 通常処理時とPoleクロスフェード中のCPU負荷
-
-## Open questions
-
-* Cutlineの初期リリースバージョン番号
-* Nyquist直下へ制限する具体的な安全マージン
-* CIで使用するpluginval v1.0.4 macOSアセットのURLとSHA-256
-* Ableton Liveの正式な手動検証バージョン
-
-これらは実装または初回リリース準備までに確定する。未確定事項を要件や対応済み事項として扱わない。
-
-## References
-
-* `DECISIONS.md`: 設計判断と採否理由
-* JUCE 8.0.14 release: <https://github.com/juce-framework/JUCE/releases/tag/8.0.14>
-* JUCE 8 EULA: <https://juce.com/legal/juce-8-licence/>
-* JUCE repository: <https://github.com/juce-framework/JUCE>
-* pluginval v1.0.4: <https://github.com/Tracktion/pluginval/releases/tag/v1.0.4>
-* GitHub-hosted runners: <https://docs.github.com/en/actions/reference/runners/github-hosted-runners>
+* 初回公開時のリリース番号。現在のCMakeプロジェクトバージョンは `0.1.0` である。
+* 手動検証に使うAbleton Liveのバージョンと、CLAP対応ホストの製品名・バージョン。

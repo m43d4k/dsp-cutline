@@ -1,7 +1,7 @@
 # Cutline
 
-Apple Silicon Mac向けのステレオフィルター（VST3／CLAP）
-プラグインである。1〜8 poleのMinimum Phase Butterworthハイパス／ローパス、
+CutlineはApple Silicon Mac向けのステレオフィルタープラグイン（VST3／CLAP）である。
+1〜8 poleのMinimum Phase Butterworthハイパス／ローパス、
 -12〜+12 dBの出力ゲイン、ステレオユーティリティを提供する。
 
 ## 機能
@@ -39,7 +39,7 @@ cmake --build build --target Cutline_VST3 Cutline_CLAP -j 6
 ```
 
 既存のJUCE checkoutを使う場合は、最初のコマンドへ
-`-DJUCE_DIR=/absolute/path/to/JUCE`を追加する。CLAP版にはCMakeが
+`-DJUCE_DIR=/absolute/path/to/JUCE`を追加する。CLAP版をビルドする場合、CMakeが
 [clap-juce-extensions](https://github.com/free-audio/clap-juce-extensions)と
 そのサブモジュールを取得する。既存の再帰checkoutは
 `-DFETCHCONTENT_SOURCE_DIR_CLAP_JUCE_EXTENSIONS=/absolute/path/to/clap-juce-extensions`
@@ -78,15 +78,16 @@ DSPテストは全正式サンプルレート、1〜8 pole、HP／LPのカット
 極の安定性、float／double、境界入力を確認する。状態・Processorテストは不正状態
 の拒否、状態往復、ステレオ限定、UI描画などを確認する。
 
-最悪条件の簡易CPU測定:
+Pole切替時のCPU負荷は次のコマンドで測定する。
 
 ```sh
 cmake --build build --target CutlineDspBenchmark
 ./build/CutlineDspBenchmark
 ```
 
-CIでは固定commitのpluginval 1.0.4をstrictness level 10で実行する。Ableton Live
-での認識、オートメーション、保存復元、聴感、UI再表示はリリース前の手動確認項目である。
+CIでは両形式のビルドとarm64の確認を行い、VST3版に対してpluginval 1.0.4をstrictness level 10で実行する。
+リリース前にはVST3版をAbleton Liveで、CLAP版をCLAP対応ホストで手動確認する。
+[仕様書](SPEC.md)に各検証の対象と受け入れ条件を記載する。
 
 ## ドキュメント
 

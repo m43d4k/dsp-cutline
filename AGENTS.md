@@ -2,7 +2,7 @@
 
 ## Project
 
-* 目的: Apple Silicon macOS向けのステレオVST3フィルタープラグインCutlineを提供する
+* 目的: Apple Silicon macOS向けのステレオフィルタープラグインCutline（VST3／CLAP）を提供する
 * 要件と受け入れ条件: `SPEC.md`
 * 設計判断: `DECISIONS.md`
 
@@ -17,20 +17,21 @@
 ## Commands
 
 * Configure: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_OSX_ARCHITECTURES=arm64`
-* Build: `cmake --build build --target Cutline_VST3 -j 6`
+* Build: `cmake --build build --target Cutline_VST3 Cutline_CLAP -j 6`
+* テスト準備: `cmake --build build --target CutlineDspTests CutlineStateTests CutlineProcessorTests -j 6`
 * Test: `ctest --test-dir build --output-on-failure`
 * Benchmark: `cmake --build build --target CutlineDspBenchmark && ./build/CutlineDspBenchmark`
 
-`JUCE_DIR=/absolute/path/to/JUCE`ではなく、configure時に
-`-DJUCE_DIR=/absolute/path/to/JUCE`を渡すと既存checkoutを使用できる。
+既存のJUCEを使う場合はconfigure時に
+`-DJUCE_DIR=/absolute/path/to/JUCE`を渡す。CLAPの依存取得方法は[README](README.md)を参照する。
 
 ## Constraints
 
-* 対象はApple Silicon macOS、VST3、ステレオ入出力に限定する
+* 対象はApple Silicon macOS、VST3／CLAP、ステレオ入出力に限定する
 * `Source/DSP/`はJUCE GUI部品とAPVTSへ依存させない
 * オーディオスレッドで確保、ロック、I/O、ログ出力を行わない
-* パラメータID、VST3識別子、状態スキーマを互換性確認なしに変更しない
-* ビルド済みVST3、署名済み成果物、インストーラーをリポジトリへ追加しない
+* パラメータID、VST3／CLAP識別子、状態スキーマを互換性確認なしに変更しない
+* ビルド済みVST3／CLAP、署名済み成果物、インストーラーをリポジトリへ追加しない
 
 ## Design decisions
 
@@ -47,4 +48,4 @@
 
 * `SPEC.md`の該当する受け入れ条件を満たす
 * DebugとReleaseの関連ビルド、テストが成功する
-* ホスト固有の項目はpluginvalとAbleton Liveの手動確認事項として明示する
+* VST3のpluginval検証と、Ableton Live（VST3）およびCLAP対応ホストでの手動確認の実施状況を明示する
