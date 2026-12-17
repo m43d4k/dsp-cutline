@@ -18,3 +18,14 @@ Continuous integration may build and run pluginval 1.0.4 at commit
 ed19c2c16b57a6d94db391bea3ef4a80b769d5bf. pluginval is licensed under
 GPLv3. It is a validation tool and is not linked into or distributed with
 Cutline.
+
+CLAP
+----
+
+The CLAP target uses clap-juce-extensions at commit
+cacbc07d54a86f35c2c4430ab37cdb57b6b746da (Copyright 2019-2020, Paul Walker)
+and its clap and clap-helpers submodules (Copyright (c) 2021 Alexandre BIQUE).
+All three use the MIT License. See the upstream notices:
+https://github.com/free-audio/clap-juce-extensions/blob/cacbc07d54a86f35c2c4430ab37cdb57b6b746da/LICENSE.md
+https://github.com/free-audio/clap/blob/195b42a004144fab0b3cf95e9c067187d15365b7/LICENSE
+https://github.com/free-audio/clap-helpers/blob/a380c978f429103e08afc1d17e9efbf3e3c96ee2/LICENSE

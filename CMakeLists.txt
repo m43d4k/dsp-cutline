@@ -77,6 +77,23 @@ target_compile_definitions(Cutline PUBLIC
     JUCE_VST3_CAN_REPLACE_VST2=0
 )
 
+option(CUTLINE_BUILD_CLAP "Build the CLAP plugin alongside VST3" ON)
+if(CUTLINE_BUILD_CLAP)
+    FetchContent_Declare(
+        clap_juce_extensions
+        GIT_REPOSITORY https://github.com/free-audio/clap-juce-extensions.git
+        GIT_TAG cacbc07d54a86f35c2c4430ab37cdb57b6b746da
+        GIT_SUBMODULES_RECURSE TRUE
+    )
+    FetchContent_MakeAvailable(clap_juce_extensions)
+    clap_juce_extensions_plugin(
+        TARGET Cutline
+        CLAP_ID "com.m43d4k.Cutline"
+        CLAP_FEATURES audio-effect filter stereo
+        CLAP_USE_JUCE_PARAMETER_RANGES DISCRETE
+    )
+endif()
+
 if(BUILD_TESTING)
     add_executable(CutlineDspTests Tests/DspTests.cpp)
     target_include_directories(CutlineDspTests PRIVATE Source)

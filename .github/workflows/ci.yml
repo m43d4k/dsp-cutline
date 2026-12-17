@@ -41,13 +41,14 @@ jobs:
           -DCMAKE_OSX_ARCHITECTURES=arm64
 
       - name: Build Cutline and tests
-        run: cmake --build build --target Cutline_VST3 CutlineDspTests CutlineStateTests CutlineProcessorTests CutlineDspBenchmark -j 6
+        run: cmake --build build --target Cutline_VST3 Cutline_CLAP CutlineDspTests CutlineStateTests CutlineProcessorTests CutlineDspBenchmark -j 6
 
       - name: Run tests and benchmark
         run: |
           ctest --test-dir build --output-on-failure
           ./build/CutlineDspBenchmark
           lipo -archs build/Cutline_artefacts/Release/VST3/Cutline.vst3/Contents/MacOS/Cutline | grep -Fx arm64
+          lipo -archs build/Cutline_artefacts/Release/CLAP/Cutline.clap/Contents/MacOS/Cutline | grep -Fx arm64
 
       - name: Fetch fixed pluginval source
         shell: bash

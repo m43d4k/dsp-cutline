@@ -1,6 +1,6 @@
 # Cutline
 
-Apple Silicon Mac上のAbleton Liveを主な対象とする、ステレオVST3フィルター
+Apple Silicon Mac向けのステレオフィルター（VST3／CLAP）
 プラグインである。1〜8 poleのMinimum Phase Butterworthハイパス／ローパス、
 -12〜+12 dBの出力ゲイン、ステレオユーティリティを提供する。
 
@@ -35,26 +35,34 @@ checkoutを指定しない場合、CMakeがconfigure時に取得する。
 cmake -S . -B build -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_OSX_ARCHITECTURES=arm64
-cmake --build build --target Cutline_VST3 -j 6
+cmake --build build --target Cutline_VST3 Cutline_CLAP -j 6
 ```
 
 既存のJUCE checkoutを使う場合は、最初のコマンドへ
-`-DJUCE_DIR=/absolute/path/to/JUCE`を追加する。生成物は
-`build/Cutline_artefacts/Release/VST3/Cutline.vst3`である。
+`-DJUCE_DIR=/absolute/path/to/JUCE`を追加する。CLAP版にはCMakeが
+[clap-juce-extensions](https://github.com/free-audio/clap-juce-extensions)と
+そのサブモジュールを取得する。既存の再帰checkoutは
+`-DFETCHCONTENT_SOURCE_DIR_CLAP_JUCE_EXTENSIONS=/absolute/path/to/clap-juce-extensions`
+で指定できる。VST3だけをビルドする場合はconfigure時に
+`-DCUTLINE_BUILD_CLAP=OFF`を指定し、ビルド対象から`Cutline_CLAP`を外す。
 
 ## インストール
 
-生成したVST3をローカルユーザー用VST3フォルダーへコピーする。
+使用する形式をユーザー用プラグインフォルダーへコピーする。
 
 ```sh
 mkdir -p "$HOME/Library/Audio/Plug-Ins/VST3"
 cp -R build/Cutline_artefacts/Release/VST3/Cutline.vst3 \
   "$HOME/Library/Audio/Plug-Ins/VST3/"
+
+mkdir -p "$HOME/Library/Audio/Plug-Ins/CLAP"
+cp -R build/Cutline_artefacts/Release/CLAP/Cutline.clap \
+  "$HOME/Library/Audio/Plug-Ins/CLAP/"
 ```
 
-Ableton LiveでVST3を再スキャンした後、ステレオトラックへ挿入する。
+Ableton LiveではVST3を、CLAP対応ホストではCLAPを再スキャンした後、ステレオトラックへ挿入する。
 
-リポジトリではVST3バイナリ、署名、公証、インストーラーを配布しない。
+リポジトリではVST3／CLAPバイナリ、署名、公証、インストーラーを配布しない。
 
 ## テスト
 
@@ -87,7 +95,7 @@ CIでは固定commitのpluginval 1.0.4をstrictness level 10で実行する。Ab
 
 ## ライセンス
 
-Cutlineの自作コードには[MIT License](LICENSE)を適用する。JUCEと検証ツールには
+Cutlineの自作コードには[MIT License](LICENSE)を適用する。JUCE、CLAP関連ライブラリ、検証ツールには
 個別のライセンスが適用される。詳細は
 [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES)を参照する。
 

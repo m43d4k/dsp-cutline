@@ -2,7 +2,7 @@
 
 ## Overview
 
-Cutlineは、macOS上でAbleton Liveを主に使用する音楽制作者が、不要な低域または高域を簡潔かつ高品質に除去するためのVST3オーディオプラグインである。
+Cutlineは、macOS上でAbleton Liveを主に使用する音楽制作者が、不要な低域または高域を簡潔かつ高品質に除去するためのVST3／CLAPオーディオプラグインである。
 
 Minimum Phaseのハイパスフィルターとローパスフィルター、出力ゲイン、LR Swap、Filter Bypass、Mono、フィルター応答表示を提供する。一般的なデジタルEQと遜色ないButterworth応答、クリックレスな操作、ゼロレイテンシー、再現可能な状態保存を重視する。
 
@@ -10,7 +10,7 @@ Minimum Phaseのハイパスフィルターとローパスフィルター、出�
 
 ## Goal
 
-このプロジェクトの目的は、1〜8 poleのHP/LPを独立して設定でき、DAWオートメーション中も安定して使用できる軽量なステレオVST3を提供することである。
+このプロジェクトの目的は、1〜8 poleのHP/LPを独立して設定でき、DAWオートメーション中も安定して使用できる軽量なステレオVST3／CLAPを提供することである。
 
 成功した状態では、利用者がApple Silicon Mac上のAbleton LiveへCutlineを挿入し、カットオフ周波数、傾斜、個別On/Off、出力ゲインを操作またはオートメーションし、表示された応答を確認しながら不要帯域を除去できる。DAWプロジェクトの再読込後も全状態が復元される。
 
@@ -27,14 +27,14 @@ Minimum Phaseのハイパスフィルターとローパスフィルター、出�
 * Windows、Intel Mac、AU、AAX、Standaloneへ対応する
 * 初期版でUIリサイズ、UIスケール、テーマ切替、独自プリセット管理を実装する
 * サンプル単位のホストオートメーション精度を保証する
-* 署名済みまたは未署名のVST3バイナリ、インストーラーを配布する
+* 署名済みまたは未署名のVST3／CLAPバイナリ、インストーラーを配布する
 
 ## Users
 
 ### Primary users
 
 * Apple Silicon MacでAbleton Liveを使用する音楽制作者
-* ソースからVST3をビルドする場合は、CMake、Xcode、JUCEの利用資格を用意できる利用者
+* ソースからVST3／CLAPをビルドする場合は、CMake、Xcode、JUCEの利用資格を用意できる利用者
 
 ### Use cases
 
@@ -53,7 +53,7 @@ Minimum Phaseのハイパスフィルターとローパスフィルター、出�
 * HP/LPごとのOn/Off、1〜8 pole、20 Hz〜20 kHz
 * -12〜+12 dBのOutput Gain
 * LR Swap、Filter Bypass、ステレオ入力のMono化
-* 全パラメータのVST3オートメーション公開
+* 全パラメータのVST3／CLAPオートメーション公開
 * ステレオ入出力へ同一設定を適用する処理
 * `float`と`double`のホスト処理精度
 * 表示専用の合成周波数応答カーブ
@@ -230,7 +230,7 @@ Cutlineは、ホストから渡された任意の有効なサンプルレート�
 
 #### NFR-005: 互換性
 
-* Apple SiliconのmacOS VST3として動作する
+* Apple SiliconのmacOS VST3／CLAPとして動作する
 * ステレオ入出力だけを受け入れる
 * Ableton Liveを主な手動検証ホストとする
 * `float`と`double`のホスト処理精度へ対応する
@@ -287,19 +287,20 @@ Cutlineは、ホストから渡された任意の有効なサンプルレート�
 
 ### External interfaces
 
-* VST3ホスト: ステレオ音声、パラメータ、オートメーション、状態保存／復元
-* CMake: Cutline VST3とテストのconfigure、build、実行
+* VST3／CLAPホスト: ステレオ音声、パラメータ、オートメーション、状態保存／復元
+* CMake: Cutline VST3／CLAPとテストのconfigure、build、実行
 * JUCE 8.0.14: VST3ラッパー、APVTS、GUI、プラットフォーム統合
+* clap-juce-extensions: CLAPラッパー（D-013）
 * pluginval 1.0.4: 生成したVST3を独立プロセスとして検証
 
-公開済みのパラメータID、状態スキーマ、VST3識別子を変更する場合は、互換性への影響を確認し、`DECISIONS.md`へ記録する。
+公開済みのパラメータID、状態スキーマ、VST3／CLAP識別子を変更する場合は、互換性への影響を確認し、`DECISIONS.md`へ記録する。
 
 ## Technical constraints
 
 * 対応OS: macOS。最低対応バージョンは未規定
 * 対象アーキテクチャ: Apple Silicon / arm64
 * 検証済みローカル環境: macOS 15.7.7、Xcode 26.3
-* プラグイン形式: VST3
+* プラグイン形式: VST3、CLAP
 * チャンネル構成: ステレオ入出力のみ
 * 使用言語: C++17以上
 * フレームワーク: JUCE 8.0.14
@@ -321,7 +322,7 @@ Cutlineは、ホストから渡された任意の有効なサンプルレート�
 * プロジェクト所有者はJUCE Starter EULAの資格を継続確認する
 * Starter条件を超えた場合は、適切なJUCEライセンスへ移行するか、新規開発と配布を停止する
 * 公開時に最新のJUCE EULAを再確認する
-* CIで生成したVST3を配布成果物として公開しない
+* CIで生成したVST3／CLAPを配布成果物として公開しない
 * オーディオスレッドの異常を暗黙のメモリ確保やロックで回避しない
 
 ## Acceptance criteria
@@ -329,6 +330,7 @@ Cutlineは、ホストから渡された任意の有効なサンプルレート�
 プロジェクトは、次の条件をすべて満たした場合に受け入れ可能とする。
 
 * Apple Silicon MacのAbleton LiveでステレオVST3として認識される
+* CLAP対応ホストでステレオエフェクトとして認識され、VST3と同じ機能を提供する
 * 10個のパラメータをUIとホストオートメーションから操作できる
 * 各1〜8 poleのHP/LPが指定したデジタルButterworth基準を満たす
 * 正式6サンプルレートと`float` / `double`でDSP検証に合格する
@@ -343,7 +345,7 @@ Cutlineは、ホストから渡された任意の有効なサンプルレート�
 * pluginvalとVST3適合検証に合格する
 * CMakeビルドと全自動テストが成功する
 * README、ライセンス文書、実際の挙動が一致する
-* ビルド済みVST3が公開成果物に含まれない
+* ビルド済みVST3／CLAPが公開成果物に含まれない
 
 ## Rejection criteria
 
@@ -360,7 +362,7 @@ Cutlineは、ホストから渡された任意の有効なサンプルレート�
 * 不正な状態データで現在のAPVTS状態を破壊する
 * Output Gainを応答カーブへ含め、0 dBのフィルター基準を変化させる
 * 最低対応macOSを検証なしに表明する
-* 未署名または署名済みVST3バイナリをGitHubリリースへ掲載する
+* 未署名または署名済みVST3／CLAPバイナリをGitHubリリースへ掲載する
 * JUCEをCutlineのMIT License対象として扱う
 * 対象範囲外の機能を必須機能として追加する
 

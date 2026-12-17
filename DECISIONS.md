@@ -504,3 +504,18 @@ Output Gain、LR Swap、Monoまで無効になり、フィルターだけを比�
 ホストへ公開するメーカー名を `Warf` とする。既存のホスト識別子を維持するため、
 JUCEが従来生成していたバンドルID `com.m43d4k.Cutline` を明示する。
 Manufacturer code は `M43d`、plugin code は `Ctln` とする。
+
+## D-013: CLAP版をVST3版と同じProcessorから生成する
+
+* 日付: 2026-12-17
+* 状態: 採用
+* 関連文書: `SPEC.md`、D-001、D-012
+
+D-001の対象形式にCLAPを追加する。Apple Silicon macOSとステレオ入出力の制約は維持する。
+clap-juce-extensionsをcommit `cacbc07d54a86f35c2c4430ab37cdb57b6b746da`
+に固定し、CLAP IDは `com.m43d4k.Cutline`、分類はaudio-effect、filter、stereoとする。
+
+両形式でProcessor、DSP、UI、全10パラメータ、保存スキーマを共有する。
+CLAPの離散パラメータにはJUCEの値域を使い、連続パラメータは正規化値を使う。
+VST3の識別子は維持する。既存のVST3専用ビルドでは
+`CUTLINE_BUILD_CLAP=OFF`で追加依存の取得を省略できる。
