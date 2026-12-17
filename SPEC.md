@@ -408,7 +408,6 @@ Cutlineは、ホストから渡された任意の有効なサンプルレート�
 
 ## Open questions
 
-* VST3のmanufacturer名、manufacturer code、plugin code、bundle identifier
 * Cutlineの初期リリースバージョン番号
 * Nyquist直下へ制限する具体的な安全マージン
 * CIで使用するpluginval v1.0.4 macOSアセットのURLとSHA-256

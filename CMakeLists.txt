@@ -36,7 +36,8 @@ target_compile_definitions(CutlineState PUBLIC
 )
 
 juce_add_plugin(Cutline
-    COMPANY_NAME "m43d4k"
+    COMPANY_NAME "Warf"
+    BUNDLE_ID "com.m43d4k.Cutline"
     PLUGIN_MANUFACTURER_CODE M43d
     PLUGIN_CODE Ctln
     FORMATS VST3

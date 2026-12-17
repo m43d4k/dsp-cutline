@@ -494,3 +494,13 @@ Output Gain、LR Swap、Monoまで無効になり、フィルターだけを比�
 * float／doubleで左右交換、フィルターバイパス、算術平均MonoをDSPテストする
 * 3項目の初期値、オートメーション公開、保存復元、version 1移行を確認する
 * Ableton Liveで切替時のクリック、オートメーション、プロジェクト再読込を確認する
+
+## D-012: VST3のメーカー名をWarfに変更する
+
+* 日付: 2026-12-17
+* 状態: 採用
+* 関連文書: `SPEC.md`、D-009
+
+ホストへ公開するメーカー名を `Warf` とする。既存のホスト識別子を維持するため、
+JUCEが従来生成していたバンドルID `com.m43d4k.Cutline` を明示する。
+Manufacturer code は `M43d`、plugin code は `Ctln` とする。
