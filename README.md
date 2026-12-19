@@ -31,12 +31,19 @@ checkoutを指定しない場合、CMakeがconfigure時に取得する。
 
 ## ビルド
 
+[CMake プリセット](CMakePresets.json)で Ninja Multi-Config を使い、Debug と Release を
+同じ `build/` に生成する。依存と CMake キャッシュを共有し、プラグインは
+`build/Cutline_artefacts/Debug/` と `build/Cutline_artefacts/Release/` に分けて出力する。
+旧 Ninja 構成からの移行時は、必要なファイルを保管してから空の `build/` で始める。
+
 ```sh
-cmake -S . -B build -G Ninja \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_OSX_ARCHITECTURES=arm64
-cmake --build build --target Cutline_VST3 Cutline_CLAP -j 6
+cmake --preset cutline
+cmake --build --preset release --target Cutline_VST3 Cutline_CLAP
 ```
+
+mise を使う場合は `mise run build` で同じ出力先に両形式をビルドし、
+arm64、識別子、版番号、ローカル用のアドホック署名を検証できる。
+版番号とノートの準備、ソースのみの公開は[リリース手順](RELEASE.md)を参照する。
 
 既存のJUCE checkoutを使う場合は、最初のコマンドへ
 `-DJUCE_DIR=/absolute/path/to/JUCE`を追加する。CLAP版をビルドする場合、CMakeが
@@ -66,12 +73,13 @@ Ableton LiveではVST3を、CLAP対応ホストではCLAPを再スキャンし�
 
 ## テスト
 
+上記の `cmake --preset cutline` で一度構成すれば、両構成のテストを実行できる。
+
 ```sh
-cmake -S . -B build -G Ninja \
-  -DCMAKE_BUILD_TYPE=Debug \
-  -DCMAKE_OSX_ARCHITECTURES=arm64
-cmake --build build -j 6
-ctest --test-dir build --output-on-failure
+cmake --build --preset debug
+ctest --preset debug
+cmake --build --preset release
+ctest --preset release
 ```
 
 DSPテストは全正式サンプルレート、1〜8 pole、HP／LPのカットオフ精度、傾斜、
@@ -81,8 +89,8 @@ DSPテストは全正式サンプルレート、1〜8 pole、HP／LPのカット
 Pole切替時のCPU負荷は次のコマンドで測定する。
 
 ```sh
-cmake --build build --target CutlineDspBenchmark
-./build/CutlineDspBenchmark
+cmake --build --preset release --target CutlineDspBenchmark
+./build/Release/CutlineDspBenchmark
 ```
 
 CIでは両形式のビルドとarm64の確認を行い、VST3版に対してpluginval 1.0.4をstrictness level 10で実行する。

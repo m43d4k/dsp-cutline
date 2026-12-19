@@ -12,15 +12,20 @@
 * JUCE非依存DSP: `Source/DSP/`
 * 状態検証: `Source/State/`
 * 自動テストとベンチマーク: `Tests/`
-* ビルド定義: `CMakeLists.txt`
+* ビルド定義: `CMakeLists.txt`、`CMakePresets.json`
 
 ## Commands
 
-* Configure: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_OSX_ARCHITECTURES=arm64`
-* Build: `cmake --build build --target Cutline_VST3 Cutline_CLAP -j 6`
-* テスト準備: `cmake --build build --target CutlineDspTests CutlineStateTests CutlineProcessorTests -j 6`
-* Test: `ctest --test-dir build --output-on-failure`
-* Benchmark: `cmake --build build --target CutlineDspBenchmark && ./build/CutlineDspBenchmark`
+Cutline のビルド先は `build/` に統一する。Debug と Release は同じ CMake キャッシュと
+依存を共有する。プロジェクト直下に別の `build-*` ディレクトリを作らない。
+ローカルの pluginval などの検証ツールは `build/tools/` 配下に置く。
+
+* Configure: `cmake --preset cutline`
+* Build: `cmake --build --preset debug --target Cutline_VST3 Cutline_CLAP`
+* テスト準備: `cmake --build --preset debug --target CutlineDspTests CutlineStateTests CutlineProcessorTests`
+* Test: `ctest --preset debug`
+* Release のビルドとテストでは上記の `debug` を `release` に置き換える
+* Benchmark: `cmake --build --preset release --target CutlineDspBenchmark && ./build/Release/CutlineDspBenchmark`
 
 既存のJUCEを使う場合はconfigure時に
 `-DJUCE_DIR=/absolute/path/to/JUCE`を渡す。CLAPの依存取得方法は[README](README.md)を参照する。

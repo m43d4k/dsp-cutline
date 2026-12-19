@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+#MISE description="Cutline の Release 版 VST3 と CLAP をビルドする"
+exec python3 scripts/release.py build "$@"

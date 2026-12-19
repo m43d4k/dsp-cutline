@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+#MISE description="版番号とリリースノートを準備し、両形式を検証する"
+exec python3 scripts/release.py prepare "$@"
