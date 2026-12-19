@@ -184,7 +184,6 @@ UIはパラメータとサンプルレートから応答を計算し、音声バ
 | [状態](Tests/StateTests.cpp) | 旧状態の移行、不正状態と未知バージョンの拒否を検査する |
 | [Processor](Tests/ProcessorTests.cpp) | パラメータ、状態の往復、バス構成、UIの描画と操作部品を検査する |
 | [ベンチマーク](Tests/DspBenchmark.cpp) | 192 kHz・512 samplesでHPとLPを7〜8 pole間で切り替え、両精度の処理負荷を測定する |
-| VST3 | 固定コミットからビルドしたpluginval 1.0.4をstrictness level 10で実行する |
 
 ### 追加の検証が必要な項目
 

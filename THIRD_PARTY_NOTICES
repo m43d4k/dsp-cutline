@@ -19,14 +19,6 @@ Technologies GmbH. It uses the MIT License. The permission and warranty
 terms in the accompanying LICENSE apply to the SDK and the CLAP libraries
 listed below, with their respective copyright notices.
 
-pluginval
----------
-
-Continuous integration may build and run pluginval 1.0.4 at commit
-ed19c2c16b57a6d94db391bea3ef4a80b769d5bf. pluginval is licensed under
-GPLv3. It is a validation tool and is not linked into or distributed with
-Cutline.
-
 CLAP
 ----
 

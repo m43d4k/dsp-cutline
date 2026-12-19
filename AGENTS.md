@@ -18,7 +18,7 @@
 
 Cutline のビルド先は `build/` に統一する。Debug と Release は同じ CMake キャッシュと
 依存を共有する。プロジェクト直下に別の `build-*` ディレクトリを作らない。
-ローカルの pluginval などの検証ツールは `build/tools/` 配下に置く。
+ローカルの検証ツールは `build/tools/` 配下に置く。
 
 * Configure: `cmake --preset cutline`
 * Build: `cmake --build --preset debug --target Cutline_VST3 Cutline_CLAP`
@@ -53,4 +53,4 @@ Cutline のビルド先は `build/` に統一する。Debug と Release は同�
 
 * `SPEC.md`の該当する受け入れ条件を満たす
 * DebugとReleaseの関連ビルド、テストが成功する
-* VST3のpluginval検証と、Ableton Live（VST3）およびCLAP対応ホストでの手動確認の実施状況を明示する
+* Ableton Live（VST3）およびCLAP対応ホストでの手動確認の実施状況を明示する

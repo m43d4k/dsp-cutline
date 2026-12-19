@@ -35,7 +35,7 @@ Debug と共通の `build/` で `release` をビルドする。両形式の arm6
 
 ## 公開前の確認と公開
 
-1. [受け入れ条件](SPEC.md#7-受け入れ条件と検証範囲)に沿って Debug と Release、CI の pluginval、
+1. [受け入れ条件](SPEC.md#7-受け入れ条件と検証範囲)に沿って Debug と Release のビルドとテスト、
    Ableton Live（VST3）と CLAP 対応ホストでの手動確認を済ませる。
    README、LICENSE、THIRD_PARTY_NOTICES、JUCE の利用資格も確認する。
 2. 版番号とノートを含む変更をレビューし、公開対象のコミットを `origin` に push する。

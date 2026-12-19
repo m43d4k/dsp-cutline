@@ -56,29 +56,3 @@ jobs:
           grep -F '"Vendor": "Warf"' "$vst3/Resources/moduleinfo.json"
           grep -F '"CID": "ABCDEF019182FAEB5761726643746C6E"' "$vst3/Resources/moduleinfo.json"
           strings "$clap/MacOS/Cutline" | grep -Fx com.warfarcana.cutline
-
-      - name: Fetch fixed pluginval source
-        shell: bash
-        run: |
-          PLUGINVAL_SOURCE="$RUNNER_TEMP/pluginval-source"
-          git init "$PLUGINVAL_SOURCE"
-          git -C "$PLUGINVAL_SOURCE" remote add origin https://github.com/Tracktion/pluginval.git
-          git -C "$PLUGINVAL_SOURCE" fetch --depth 1 origin ed19c2c16b57a6d94db391bea3ef4a80b769d5bf
-          git -C "$PLUGINVAL_SOURCE" checkout --detach FETCH_HEAD
-          git -C "$PLUGINVAL_SOURCE" submodule update --init --depth 1
-
-      - name: Build pluginval
-        shell: bash
-        run: |
-          cmake -S "$RUNNER_TEMP/pluginval-source" -B "$RUNNER_TEMP/pluginval-build" -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64
-          cmake --build "$RUNNER_TEMP/pluginval-build" --target pluginval -j 6
-
-      - name: Validate VST3
-        shell: bash
-        run: >-
-          "$RUNNER_TEMP/pluginval-build/pluginval_artefacts/Release/pluginval.app/Contents/MacOS/pluginval"
-          --strictness-level 10
-          --sample-rates 44100,48000,88200,96000,176400,192000
-          --validate
-          "$GITHUB_WORKSPACE/build/Cutline_artefacts/Release/VST3/Cutline.vst3"

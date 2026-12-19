@@ -98,7 +98,7 @@ cmake --build --preset release --target CutlineDspBenchmark
 ./build/Release/CutlineDspBenchmark
 ```
 
-CIでは両形式のビルドとarm64の確認を行い、VST3版に対してpluginval 1.0.4をstrictness level 10で実行する。
+CIでは両形式をビルドし、arm64とプラグイン識別子を確認する。テストとベンチマークも実行する。
 リリース前にはVST3版をAbleton Liveで、CLAP版をCLAP対応ホストで手動確認する。
 [仕様書](SPEC.md)に各検証の対象と受け入れ条件を記載する。
 
@@ -109,7 +109,7 @@ CIでは両形式のビルドとarm64の確認を行い、VST3版に対してplu
 
 ## ライセンス
 
-Cutlineの自作コードには[MIT License](LICENSE)を適用する。JUCE、CLAP関連ライブラリ、検証ツールには
+Cutlineの自作コードには[MIT License](LICENSE)を適用する。JUCE、VST3 SDK、CLAP関連ライブラリには
 個別のライセンスが適用される。詳細は
 [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES)を参照する。
 
