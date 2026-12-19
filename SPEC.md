@@ -20,9 +20,10 @@ VST3版とCLAP版は同じ信号処理、UI、パラメータ、状態保存処�
 | 正式検証対象 | 44.1、48、88.2、96、176.4、192 kHz |
 | 追加レイテンシー | 0 samples |
 | 製品名・メーカー名 | Cutline、Warf |
-| バンドルID | `com.m43d4k.Cutline` |
-| VST3 | Manufacturer code `M43d`、plugin code `Ctln`、カテゴリ `Fx Filter Stereo` |
-| CLAP | ID `com.m43d4k.Cutline`、分類 `audio-effect`、`filter`、`stereo` |
+| VST3 バンドルID | `com.warfarcana.cutline.Vst3` |
+| CLAP バンドルID | `com.warfarcana.cutline.Clap` |
+| VST3 | Manufacturer code `Warf`、plugin code `Ctln`、カテゴリ `Fx Filter Stereo` |
+| CLAP | ID `com.warfarcana.cutline`、分類 `audio-effect`、`filter`、`stereo` |
 
 ## 2. パラメータ一覧
 
@@ -178,7 +179,7 @@ UIはパラメータとサンプルレートから応答を計算し、音声バ
 
 | 対象 | 検証内容 |
 |---|---|
-| VST3・CLAP | 両形式をビルドし、生成バイナリがarm64であることを確認する |
+| VST3・CLAP | 両形式のarm64ビルドとバンドルID、VST3のメーカー名とクラスID、CLAPバイナリ内のIDを確認する |
 | [DSP](Tests/DspTests.cpp) | 正式6サンプルレートと全次数で20 Hz、1 kHz、20 kHzのカットオフ応答と極を調べる。傾斜、0 samplesを含む可変長ブロック、境界入力、ユーティリティの経路も検査する |
 | [状態](Tests/StateTests.cpp) | 旧状態の移行、不正状態と未知バージョンの拒否を検査する |
 | [Processor](Tests/ProcessorTests.cpp) | パラメータ、状態の往復、バス構成、UIの描画と操作部品を検査する |

@@ -50,6 +50,16 @@ jobs:
           lipo -archs build/Cutline_artefacts/Release/VST3/Cutline.vst3/Contents/MacOS/Cutline | grep -Fx arm64
           lipo -archs build/Cutline_artefacts/Release/CLAP/Cutline.clap/Contents/MacOS/Cutline | grep -Fx arm64
 
+      - name: Check plugin identifiers
+        run: |
+          vst3=build/Cutline_artefacts/Release/VST3/Cutline.vst3/Contents
+          clap=build/Cutline_artefacts/Release/CLAP/Cutline.clap/Contents
+          plutil -extract CFBundleIdentifier raw "$vst3/Info.plist" | grep -Fx com.warfarcana.cutline.Vst3
+          plutil -extract CFBundleIdentifier raw "$clap/Info.plist" | grep -Fx com.warfarcana.cutline.Clap
+          grep -F '"Vendor": "Warf"' "$vst3/Resources/moduleinfo.json"
+          grep -F '"CID": "ABCDEF019182FAEB5761726643746C6E"' "$vst3/Resources/moduleinfo.json"
+          strings "$clap/MacOS/Cutline" | grep -Fx com.warfarcana.cutline
+
       - name: Fetch fixed pluginval source
         shell: bash
         run: |

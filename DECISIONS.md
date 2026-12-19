@@ -354,7 +354,7 @@ DSP単体テスト、状態／Processor統合テスト、pluginval、Ableton Liv
 
 ## D-009: 初期の公開識別子と状態スキーマを固定する
 
-> D-011でパラメータを10項目、状態スキーマをバージョン2に更新した。現行の識別子はD-012とD-013に記載する。
+> D-011でパラメータを10項目、状態スキーマをバージョン2に更新した。現行のプラグイン識別子はD-014に記載する。
 
 * 日付: 2026-07-20
 * 状態: 採用
@@ -523,3 +523,18 @@ clap-juce-extensionsをcommit `cacbc07d54a86f35c2c4430ab37cdb57b6b746da`
 CLAPの離散パラメータにはJUCEの値域を使い、連続パラメータは正規化値を使う。
 VST3の識別子は維持する。既存のVST3専用ビルドでは
 `CUTLINE_BUILD_CLAP=OFF`で追加依存の取得を省略できる。
+
+## D-014: Warfのプラグイン識別子を形式別に設定する
+
+* 日付: 2026-12-19
+* 状態: 採用
+* 関連文書: `SPEC.md`
+* 置き換え対象: D-009、D-012のメーカーコード、D-012のバンドルID、D-013のCLAP ID
+
+メーカー名とVST3のメーカーコードを `Warf` に揃え、plugin code は `Ctln` を維持する。
+CLAP IDは `com.warfarcana.cutline` とする。macOSで両形式を区別するため、バンドルIDは
+VST3に `com.warfarcana.cutline.Vst3`、CLAPに `com.warfarcana.cutline.Clap` を使う。
+
+メーカーコードの変更でVST3のクラスIDが変わり、CLAP IDも旧版と異なる。
+ホストが別のプラグインとして扱う場合、旧版を使ったプロジェクトでは自動復元できない。
+パラメータID、順序、状態スキーマは変更しない。

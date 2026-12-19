@@ -37,8 +37,8 @@ target_compile_definitions(CutlineState PUBLIC
 
 juce_add_plugin(Cutline
     COMPANY_NAME "Warf"
-    BUNDLE_ID "com.m43d4k.Cutline"
-    PLUGIN_MANUFACTURER_CODE M43d
+    BUNDLE_ID "com.warfarcana.cutline.Vst3"
+    PLUGIN_MANUFACTURER_CODE Warf
     PLUGIN_CODE Ctln
     FORMATS VST3
     PRODUCT_NAME "Cutline"
@@ -88,9 +88,12 @@ if(CUTLINE_BUILD_CLAP)
     FetchContent_MakeAvailable(clap_juce_extensions)
     clap_juce_extensions_plugin(
         TARGET Cutline
-        CLAP_ID "com.m43d4k.Cutline"
+        CLAP_ID "com.warfarcana.cutline"
         CLAP_FEATURES audio-effect filter stereo
         CLAP_USE_JUCE_PARAMETER_RANGES DISCRETE
+    )
+    set_target_properties(Cutline_CLAP PROPERTIES
+        MACOSX_BUNDLE_GUI_IDENTIFIER "com.warfarcana.cutline.Clap"
     )
 endif()
 
