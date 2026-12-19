@@ -1,3 +1,3 @@
 #!/usr/bin/env bash
-#MISE description="確認済みの HEAD にタグを付け、ソースのみの GitHub Release を公開する"
+#MISE description="確認済みの HEAD にタグを付け、配布用 ZIP を添付して GitHub Release を公開する"
 exec python3 scripts/release.py publish "$@"

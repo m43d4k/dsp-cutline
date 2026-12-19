@@ -6,6 +6,7 @@ import unittest
 from contextlib import chdir
 from pathlib import Path
 from unittest.mock import patch
+from zipfile import ZipFile
 
 from scripts import release
 
@@ -51,11 +52,13 @@ class BuildTests(unittest.TestCase):
         self.run.assert_not_called()
 
     def test_release_verifies_both_bundles_under_build(self):
+        Path("LICENSE").write_text("Cutline license")
+        Path("THIRD_PARTY_NOTICES").write_text("Third-party notices")
         root = Path("build/Cutline_artefacts/Release")
         bundles = [root / "VST3/Cutline.vst3", root / "CLAP/Cutline.clap"]
         for bundle, suffix in zip(bundles, ("Vst3", "Clap")):
             contents = bundle / "Contents"
-            contents.mkdir(parents=True)
+            (contents / "Resources").mkdir(parents=True)
             (contents / "Info.plist").write_bytes(plistlib.dumps({
                 "CFBundleIdentifier": f"com.warfarcana.cutline.{suffix}",
                 "CFBundleShortVersionString": "0.1.0",
@@ -70,6 +73,9 @@ class BuildTests(unittest.TestCase):
             self.assertIn(target, build.args)
         for bundle in bundles:
             self.run.assert_any_call("codesign", "--verify", "--strict", bundle)
+            for notice in ("LICENSE", "THIRD_PARTY_NOTICES"):
+                self.assertEqual((bundle / "Contents/Resources" / notice).read_bytes(),
+                                 Path(notice).read_bytes())
         self.run.assert_any_call("ctest", "--preset", "release")
         self.run.assert_any_call(Path("build/Release/CutlineDspBenchmark"))
 
@@ -98,6 +104,15 @@ class ReleaseTests(unittest.TestCase):
         self.output = self.enterContext(patch.object(release, "output", side_effect=self.respond))
         self.run = self.enterContext(patch.object(release, "run"))
         self.build = self.enterContext(patch.object(release, "build_plugins"))
+        self.archive = Path("build/Cutline-v0.2.0-macOS-arm64.zip")
+        self.root = Path("build/Cutline_artefacts/Release")
+        for fmt in ("VST3", "CLAP"):
+            contents = self.root / fmt / f"Cutline.{fmt.lower()}" / "Contents"
+            for name in ("Info.plist", "MacOS/Cutline", "_CodeSignature/CodeResources"):
+                file = contents / name
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text(fmt)
+            (contents / "MacOS/Cutline").chmod(0o755)
 
     def respond(self, *args):
         for prefix, value in self.responses.items():
@@ -199,15 +214,60 @@ class ReleaseTests(unittest.TestCase):
         release.main(["publish"])
         self.assertEqual([args[:3] for args in self.writes()], [("gh", "release", "create")])
 
-    def test_dry_run_and_source_only_publication(self):
+    def test_prepare_creates_fresh_zip_with_both_executable_bundles(self):
+        (self.root / "unrelated.a").write_text("exclude")
+        with ZipFile(self.archive, "w") as old:
+            old.writestr("stale.txt", "stale")
+        self.prepare()
+        self.build.assert_called_once_with(version="0.2.0", verify=True)
+        with ZipFile(self.archive) as package:
+            self.assertIsNone(package.testzip())
+            self.assertEqual({name.split("/")[0] for name in package.namelist()},
+                             {"Cutline.vst3", "Cutline.clap"})
+            for fmt in ("VST3", "CLAP"):
+                binary = f"Cutline.{fmt.lower()}/Contents/MacOS/Cutline"
+                self.assertEqual(package.read(binary), fmt.encode())
+                self.assertTrue(package.getinfo(binary).external_attr >> 16 & 0o111)
+        self.assertFalse(self.writes())
+
+    def test_incomplete_bundle_blocks_publication_even_with_previous_zip(self):
         self.finish_notes()
+        previous = self.archive.read_bytes()
+        (self.root / "CLAP/Cutline.clap/Contents/MacOS/Cutline").unlink()
+        with self.assertRaisesRegex(SystemExit, "Cutline.clap"):
+            release.main(["publish"])
+        self.assertEqual(self.archive.read_bytes(), previous)
+        self.assertFalse(self.writes())
+
+    def test_corrupt_zip_stops_before_tag_creation(self):
+        self.finish_notes()
+        previous = self.archive.read_bytes()
+        with patch.object(ZipFile, "testzip", return_value="Cutline.vst3/Contents/MacOS/Cutline"):
+            with self.assertRaisesRegex(SystemExit, "Invalid Cutline ZIP"):
+                release.main(["publish"])
+        self.assertEqual(self.archive.read_bytes(), previous)
+        self.assertFalse(self.writes())
+
+    def test_nonexecutable_bundle_blocks_publication(self):
+        self.finish_notes()
+        (self.root / "VST3/Cutline.vst3/Contents/MacOS/Cutline").chmod(0o644)
+        with self.assertRaisesRegex(SystemExit, "executable permissions"):
+            release.main(["publish"])
+        self.assertFalse(self.writes())
+
+    def test_dry_run_and_publication_rebuild_and_attach_zip(self):
+        self.finish_notes()
+        self.archive.unlink()
         release.main(["publish", "--dry-run"])
         self.assertFalse(self.writes())
+        self.assertTrue(self.archive.is_file())
+        self.archive.unlink()
         release.main(["publish"])
+        self.assertTrue(self.archive.is_file())
         tag, publication = self.writes()
         self.assertIn("sha=" + self.head, tag)
         self.assertIn("ref=refs/tags/v0.2.0", tag)
-        self.assertEqual(publication, ("gh", "release", "create", "v0.2.0", "--repo",
+        self.assertEqual(publication, ("gh", "release", "create", "v0.2.0", self.archive, "--repo",
                                        "owner/dsp-cutline", "--verify-tag", "--title",
                                        "Cutline v0.2.0", "--notes-file", "-"))
         self.assertEqual(self.run.call_args.kwargs["input"], "Reviewed changes.\n")

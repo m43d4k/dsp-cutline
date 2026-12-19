@@ -43,7 +43,7 @@ cmake --build --preset release --target Cutline_VST3 Cutline_CLAP
 
 mise を使う場合は `mise run build` で同じ出力先に両形式をビルドし、
 arm64、識別子、版番号、ローカル用のアドホック署名を検証できる。
-版番号とノートの準備、ソースのみの公開は[リリース手順](RELEASE.md)を参照する。
+版番号とノートの準備、配布用 ZIP の生成と公開は[リリース手順](RELEASE.md)を参照する。
 
 既存のJUCE checkoutを使う場合は、最初のコマンドへ
 `-DJUCE_DIR=/absolute/path/to/JUCE`を追加する。CLAP版をビルドする場合、CMakeが
@@ -55,7 +55,14 @@ arm64、識別子、版番号、ローカル用のアドホック署名を検証
 
 ## インストール
 
-使用する形式をユーザー用プラグインフォルダーへコピーする。
+[GitHub Releases](https://github.com/m43d4k/dsp-cutline/releases) の
+`Cutline-vX.Y.Z-macOS-arm64.zip` を展開し、使用する形式をコピーする。
+
+* `Cutline.vst3` → `~/Library/Audio/Plug-Ins/VST3/`
+* `Cutline.clap` → `~/Library/Audio/Plug-Ins/CLAP/`
+
+配布版はアドホック署名済みで、Apple の公証は受けていない。
+ソースからビルドした場合は次のコマンドでコピーできる。
 
 ```sh
 mkdir -p "$HOME/Library/Audio/Plug-Ins/VST3"
@@ -68,8 +75,6 @@ cp -R build/Cutline_artefacts/Release/CLAP/Cutline.clap \
 ```
 
 Ableton LiveではVST3を、CLAP対応ホストではCLAPを再スキャンした後、ステレオトラックへ挿入する。
-
-リポジトリではVST3／CLAPバイナリ、署名、公証、インストーラーを配布しない。
 
 ## テスト
 

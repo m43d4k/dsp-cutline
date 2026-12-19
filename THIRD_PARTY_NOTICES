@@ -11,6 +11,14 @@ JUCE is Copyright (c) Raw Material Software Limited and is licensed separately
 under the JUCE licence selected by the person building Cutline. JUCE is not
 covered by Cutline's MIT License. See https://juce.com/legal/juce-8-licence/.
 
+VST3 SDK
+--------
+
+The VST3 SDK included with JUCE is Copyright (c) 2025, Steinberg Media
+Technologies GmbH. It uses the MIT License. The permission and warranty
+terms in the accompanying LICENSE apply to the SDK and the CLAP libraries
+listed below, with their respective copyright notices.
+
 pluginval
 ---------
 

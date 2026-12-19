@@ -214,8 +214,9 @@ VST3版はAbleton Live、CLAP版はCLAP対応ホストで次の項目を確認�
 * C++17以上、CMake 3.22以上、JUCE 8.0.14を使用する。ローカルの検証環境はmacOS 15.7.7、Xcode 26.3である。
 * JUCEとclap-juce-extensionsの固定先は[CMakeLists.txt](CMakeLists.txt)に記載する。
   CLAP版は既定で有効とし、`CUTLINE_BUILD_CLAP=OFF` でVST3版だけを生成できる。
-* GitHubではソースのみを公開する。CI生成物を含むプラグインバイナリやインストーラーの配布、
-  Apple Developer Programによる配布用署名と公証は対象外とする。
+* GitHub Release に Apple Silicon Mac 向けの配布用 ZIP を添付する。
+  ZIP の直下には検証済みのアドホック署名付き `Cutline.vst3` と `Cutline.clap` だけを含める。
+  バイナリは Git に追加しない。CI 生成物の公開、インストーラー、Developer ID 署名と公証は対象外とする。
 * 公開前にREADMEとライセンス文書を実装と照合する。自作コードには[MIT License](LICENSE)を適用し、
   JUCEなどの外部依存には[各ライブラリのライセンス](THIRD_PARTY_NOTICES)を適用する。
 * 所有者は公開時に[JUCE EULA](https://juce.com/legal/juce-8-licence/)とStarterの利用資格を再確認する。

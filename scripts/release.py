@@ -1,16 +1,20 @@
-"""Build Cutline locally and publish source-only GitHub releases via mise."""
+"""Build, package and publish Cutline for macOS arm64 via mise."""
 
 import argparse
 import fcntl
 import plistlib
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 
 CMAKE = Path("CMakeLists.txt")
 BUILD = Path("build")
 ARTIFACTS = BUILD / "Cutline_artefacts/Release"
+BUNDLES = (ARTIFACTS / "VST3/Cutline.vst3", ARTIFACTS / "CLAP/Cutline.clap")
 DRAFT = "<!-- DRAFT -->"
 VERSION = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
 PROJECT = re.compile(rf"^project\(Cutline VERSION ({VERSION}) LANGUAGES C CXX\)$", re.MULTILINE)
@@ -44,8 +48,9 @@ def build_plugins(*, version, verify=False):
                         "CutlineDspBenchmark"])
     run("cmake", "--preset", "cutline", "-DCUTLINE_BUILD_CLAP=ON", "-DBUILD_TESTING=ON")
     run("cmake", "--build", "--preset", "release", "--target", *targets)
-    for fmt, suffix in (("VST3", "Vst3"), ("CLAP", "Clap")):
-        bundle = ARTIFACTS / fmt / f"Cutline.{fmt.lower()}"
+    for bundle in BUNDLES:
+        fmt = bundle.parent.name
+        suffix = fmt.capitalize()
         contents = bundle / "Contents"
         binary = contents / "MacOS/Cutline"
         if output("lipo", "-archs", binary) != "arm64":
@@ -60,6 +65,9 @@ def build_plugins(*, version, verify=False):
             run("grep", "-F", '"CID": "ABCDEF019182FAEB5761726643746C6E"', manifest)
         elif "com.warfarcana.cutline" not in output("strings", binary).splitlines():
             sys.exit(f"Unexpected CLAP ID in {binary}.")
+        if verify:
+            for notice in ("LICENSE", "THIRD_PARTY_NOTICES"):
+                shutil.copyfile(notice, contents / "Resources" / notice)
         run("codesign", "--force", "--sign", "-", bundle)
         run("codesign", "--verify", "--strict", bundle)
         print(f"Verified {bundle}")
@@ -67,6 +75,40 @@ def build_plugins(*, version, verify=False):
     if verify:
         run("ctest", "--preset", "release")
         run(BUILD / "Release/CutlineDspBenchmark")
+
+
+def build_package(tag):
+    build_plugins(version=tag[1:], verify=True)
+    archive = BUILD / f"Cutline-{tag}-macOS-arm64.zip"
+    files = {}
+    for bundle in BUNDLES:
+        if bundle.is_symlink():
+            sys.exit(f"Unexpected symlink: {bundle}")
+        for path in sorted(bundle.rglob("*")):
+            if path.is_symlink():
+                sys.exit(f"Unexpected symlink: {path}")
+            if path.is_file() and path.name != ".DS_Store":
+                files[path.relative_to(bundle.parent).as_posix()] = path
+
+    # Replace the previous ZIP only after checking the newly written archive.
+    with NamedTemporaryFile(dir=BUILD, suffix=".zip", delete_on_close=False) as temp:
+        temp.close()
+        with ZipFile(temp.name, "w", compression=ZIP_DEFLATED) as package:
+            for name, path in files.items():
+                package.write(path, name)
+        with ZipFile(temp.name) as package:
+            if set(package.namelist()) != files.keys() or package.testzip() is not None:
+                sys.exit("Invalid Cutline ZIP contents.")
+            for bundle in BUNDLES:
+                prefix = f"{bundle.name}/Contents/"
+                for name in ("Info.plist", "MacOS/Cutline", "_CodeSignature/CodeResources"):
+                    if prefix + name not in files or not package.getinfo(prefix + name).file_size:
+                        sys.exit(f"Missing or empty ZIP entry: {prefix}{name}")
+                if not (package.getinfo(prefix + "MacOS/Cutline").external_attr >> 16 & 0o111):
+                    sys.exit(f"Missing executable permissions in {bundle.name}.")
+        Path(temp.name).replace(archive)
+    print(f"Verified {archive} (Cutline.vst3, Cutline.clap)")
+    return archive
 
 
 def number(version):
@@ -138,7 +180,7 @@ def publish(repo, notes, tag, commit, dry_run):
         sys.exit(f"Local {tag} is not a lightweight tag at HEAD.")
     api = f"repos/{repo}/git"
     run("gh", "api", f"{api}/commits/{commit}", "--silent")
-    build_plugins(version=tag[1:], verify=True)
+    archive = build_package(tag)
     check_clean()
     if output("git", "rev-parse", "HEAD") != commit:
         sys.exit("HEAD changed during the build.")
@@ -152,7 +194,7 @@ def publish(repo, notes, tag, commit, dry_run):
     if not remote:
         run("gh", "api", "--method", "POST", f"{api}/refs", "--silent",
             "-f", f"ref={ref}", "-f", f"sha={commit}")
-    run("gh", "release", "create", tag, "--repo", repo, "--verify-tag",
+    run("gh", "release", "create", tag, archive, "--repo", repo, "--verify-tag",
         "--title", title, "--notes-file", "-", input=body.strip() + "\n", text=True)
 
 
@@ -188,7 +230,7 @@ def main(argv=None):
         prepare_notes(notes, tag, previous)
         if current != version:
             CMAKE.write_text(source[:project.start(1)] + version + source[project.end(1):], encoding="utf-8")
-        build_plugins(version=version, verify=True)
+        build_package(tag)
         print(f"Review {notes} and the build results before publishing.")
     else:
         publish(repo, notes, tag, commit, args.dry_run)
@@ -201,5 +243,5 @@ if __name__ == "__main__":
             main()
     except BlockingIOError:
         sys.exit("Another Cutline build or release task is running.")
-    except (OSError, subprocess.CalledProcessError) as error:
+    except (OSError, BadZipFile, subprocess.CalledProcessError) as error:
         sys.exit(str(error))
