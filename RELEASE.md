@@ -25,7 +25,7 @@ Debug と共通の `build/` で `release` をビルドする。両形式の arm6
 1. `X.Y.Z` を対象の版番号に置き換えて `mise run prepare-release X.Y.Z` を実行する。
    `CMakeLists.txt` の版番号を更新し、公開済みの最大の `vX.Y.Z` タグ以降のコミットから
    `release-notes/vX.Y.Z.md` を作成する。初回は全履歴を使う。同じ版で再実行すると既存のノートを保持する。
-2. 両形式のビルドと検証、CTest の3件、DSP ベンチマークの結果を確認する。
+2. 両形式のビルドと検証、署名検査を含む CTest の5件、DSP ベンチマークの結果を確認する。
    成功すると `build/Cutline-vX.Y.Z-macOS-arm64.zip` を生成する。直下は `Cutline.vst3` と
    `Cutline.clap` のみで、各バンドルの `Contents/Resources/` にライセンスと第三者の表記を含める。
    タスクは ZIP の破損、ファイルの過不足、実行権限を検査し、成功したときだけ同名の ZIP を置き換える。

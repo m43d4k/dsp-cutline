@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(Cutline VERSION 1.0.0 LANGUAGES C CXX)
+project(Cutline VERSION 0.1.0 LANGUAGES C CXX)
 
 include(CTest)
 include(FetchContent)
@@ -96,6 +96,21 @@ if(CUTLINE_BUILD_CLAP)
         MACOSX_BUNDLE_GUI_IDENTIFIER "com.warfarcana.cutline.Clap"
     )
 endif()
+
+foreach(plugin IN ITEMS Cutline_VST3 Cutline_CLAP)
+    if(APPLE AND TARGET ${plugin})
+        # Sign after JUCE writes moduleinfo.json and CLAP copies its resources.
+        add_custom_command(TARGET ${plugin} POST_BUILD
+            COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:${plugin}>"
+            COMMAND codesign --verify --strict "$<TARGET_BUNDLE_DIR:${plugin}>"
+            VERBATIM
+        )
+        if(BUILD_TESTING)
+            add_test(NAME ${plugin}Signature
+                COMMAND codesign --verify --strict "$<TARGET_BUNDLE_DIR:${plugin}>")
+        endif()
+    endif()
+endforeach()
 
 if(BUILD_TESTING)
     add_executable(CutlineDspTests Tests/DspTests.cpp)

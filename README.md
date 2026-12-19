@@ -90,6 +90,7 @@ ctest --preset release
 DSPテストは全正式サンプルレート、1〜8 pole、HP／LPのカットオフ精度、傾斜、
 極の安定性、float／double、境界入力を確認する。状態・Processorテストは不正状態
 の拒否、状態往復、ステレオ限定、UI描画などを確認する。
+Debug・Release ともに、各形式のバンドル完成後にアドホック署名を付け、ビルド時と CTest で署名を検証する。
 
 Pole切替時のCPU負荷は次のコマンドで測定する。
 
@@ -98,7 +99,7 @@ cmake --build --preset release --target CutlineDspBenchmark
 ./build/Release/CutlineDspBenchmark
 ```
 
-CIでは両形式をビルドし、arm64とプラグイン識別子を確認する。テストとベンチマークも実行する。
+[リリース準備](RELEASE.md)では、ローカルで両形式のarm64とプラグイン識別子を確認し、テストとベンチマークを実行する。
 リリース前にはVST3版をAbleton Liveで、CLAP版をCLAP対応ホストで手動確認する。
 [仕様書](SPEC.md)に各検証の対象と受け入れ条件を記載する。
 
